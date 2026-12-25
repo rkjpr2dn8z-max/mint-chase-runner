@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MINT CHASE RUNNER</title>
+  <style>
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+    body {
+      margin:0;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(16,185,129,.22), transparent 42%),
+        radial-gradient(circle at 85% 90%, rgba(56,189,248,.16), transparent 45%),
+        #0b132b;
+      font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif;
+      display:flex; justify-content:center; align-items:center; min-height:100dvh; overflow:hidden;
+    }
+    .shell { width:100%; max-width:476px; height:100dvh; max-height:900px; position:relative; padding:10px; display:flex; flex-direction:column; }
+    canvas.main {
+      flex:1; width:100%; height:100%; display:block; border-radius:22px;
+      border:3px solid #6ee7b7; box-shadow:0 18px 42px rgba(0,0,0,.55); touch-action:none;
+    }
+    .hud { position:absolute; top:20px; left:20px; right:20px; display:flex; justify-content:space-between; gap:6px; pointer-events:none; z-index:4; }
+    .pill {
+      background:#f8fafc; color:#0f172a; border:2.5px solid #0f172a; border-radius:13px;
+      padding:5px 10px; font-size:12px; font-weight:900; box-shadow:0 3px 0 #0f172a;
+    }
+    .danger-bar { position:absolute; top:58px; left:20px; right:20px; height:11px; background:#0f172a; border:2px solid #f8fafc; border-radius:999px; overflow:hidden; z-index:4; pointer-events:none; }
+    .danger-fill { height:100%; width:25%; background:linear-gradient(90deg,#10b981,#f59e0b,#ef4444); transition:width .08s linear; }
+    .controls { position:absolute; bottom:20px; left:20px; right:20px; display:flex; justify-content:space-between; gap:12px; z-index:5; pointer-events:none; }
+    .btn-move {
+      pointer-events:auto; touch-action:none; flex:1; height:74px; border-radius:18px;
+      border:3px solid #0f172a; font-size:18px; font-weight:900; color:#042f2e;
+      background:linear-gradient(180deg,#6ee7b7,#10b981); box-shadow:0 6px 0 #0f172a; cursor:pointer;
+    }
+    .btn-move.pressed { transform:translateY(4px); box-shadow:0 2px 0 #0f172a; }
+    .overlay {
+      position:absolute; inset:10px; border-radius:22px;
+      background:linear-gradient(180deg,#f8fafc 0%,#ecfdf5 65%,#e0f2fe 100%);
+      border:3px solid #0f172a; color:#0f172a;
+      display:flex; flex-direction:column; justify-content:space-between; gap:12px;
+      padding:20px 18px; text-align:center; z-index:10; overflow-y:auto;
+    }
+    .hidden { display:none !important; }
+    .hero-head { display:flex; flex-direction:column; gap:4px; }
+    .eyebrow {
+      align-self:center; font-size:10.5px; font-weight:900; letter-spacing:1px;
+      color:#047857; background:#d1fae5; border:1.5px solid #0f172a;
+      padding:3px 10px; border-radius:999px;
+    }
+    .caught-badge {
+      align-self:center; font-size:12px; font-weight:900; letter-spacing:.6px;
+      color:#ffffff; background:#dc2626; border:2px solid #0f172a;
+      padding:4px 14px; border-radius:999px; box-shadow:0 3px 0 #0f172a;
+    }
+    h1 { margin:0; font-size:28px; color:#0f172a; letter-spacing:.3px; }
+    .subtitle { margin:0; font-size:12.5px; color:#334155; font-weight:600; }
+    .cover-media {
+      position:relative; width:100%; height:220px; flex-shrink:0; border-radius:18px;
+      border:3px solid #0f172a; overflow:hidden; background:#0f172a;
+      box-shadow:0 6px 0 #0f172a;
+    }
+    .cover-media.bust { height:188px; border-color:#991b1b; background:#1e0b14; }
+    .cover-media canvas { width:100%; height:100%; display:block; }
+    .reel-badge {
+      position:absolute; top:10px; left:10px; z-index:2;
+      background:#0f172a; color:#6ee7b7; font-size:10.5px; font-weight:900;
+      padding:4px 10px; border-radius:999px; border:1.5px solid #6ee7b7;
+    }
+    .reel-badge.alert { background:#dc2626; color:#fef08a; border-color:#fef08a; }
+    .reel-theme {
+      position:absolute; bottom:10px; right:10px; z-index:2;
+      background:rgba(248,250,252,.94); color:#0f172a; font-size:11px; font-weight:900;
+      padding:4px 10px; border-radius:999px; border:2px solid #0f172a;
+    }
+    .hero-actions { display:flex; flex-direction:column; gap:8px; }
+    .btn-start {
+      border:3px solid #0f172a; border-radius:16px; padding:14px 20px; font-size:18px;
+      font-weight:900; color:#ffffff; background:linear-gradient(180deg,#10b981,#047857);
+      box-shadow:0 5px 0 #0f172a; cursor:pointer; width:100%;
+    }
+    .sub-actions { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+    .ghost-btn {
+      border:2.5px solid #0f172a; border-radius:12px; padding:9px 6px; font-size:12px;
+      font-weight:900; background:#ffffff; color:#0f172a; cursor:pointer; box-shadow:0 3px 0 #0f172a;
+    }
+    .ghost-btn.on { background:#6ee7b7; }
+    .drawer {
+      overflow:hidden; max-height:0; opacity:0; transform:translateY(10px);
+      transition:max-height .28s ease, opacity .22s ease, transform .25s ease;
+      background:#ffffff; border:0 solid #0f172a; border-radius:16px; text-align:left;
+    }
+    .drawer.open {
+      max-height:520px; opacity:1; transform:translateY(0);
+      border-width:2.5px; padding:12px; box-shadow:0 4px 0 #0f172a;
+    }
+    .drawer-top { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:900; margin-bottom:8px; }
+    .sec-title { font-size:11.5px; font-weight:900; color:#047857; margin:6px 0 4px; }
+    .pick-row { display:flex; gap:8px; }
+    .chip {
+      flex:1; border:2.5px solid #0f172a; border-radius:12px; padding:8px 10px;
+      font-size:12px; font-weight:900; background:#f8fafc; color:#0f172a; cursor:pointer;
+    }
+    .chip.on { background:#10b981; color:#ffffff; }
+    .map-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:7px; }
+    .map-card {
+      background:#f8fafc; color:#0f172a; border:2px solid #0f172a; border-radius:12px;
+      padding:5px; cursor:pointer; display:flex; flex-direction:column; gap:3px; text-align:left;
+    }
+    .map-card.on { background:#d1fae5; outline:2.5px solid #10b981; }
+    .map-card.locked { background:#e2e8f0; border-color:#64748b; }
+    .map-card canvas { width:100%; height:46px; border-radius:7px; border:1.5px solid #0f172a; display:block; }
+    .map-card b { font-size:10.5px; display:flex; justify-content:space-between; }
+    .map-card span { font-size:9.5px; color:#475569; font-weight:700; }
+    .guide-box ul { margin:4px 0 0; padding-left:18px; font-size:12px; line-height:1.55; }
+    .credits-box { font-size:12px; line-height:1.6; }
+    .btn-reset {
+      margin-top:8px; width:100%; border:2px solid #0f172a; border-radius:11px;
+      padding:8px; font-size:12px; font-weight:900; background:#fef3c7; color:#0f172a; cursor:pointer;
+    }
+    .btn-reset.armed { background:#ef4444; color:#ffffff; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="hud">
+      <div class="pill">คะแนน <span id="scoreTxt">0</span></div>
+      <div class="pill">เหรียญรวม <span id="coinTxt">0</span></div>
+      <div class="pill" id="mapTxt">ป่าและต้นไม้</div>
+    </div>
+    <div class="danger-bar"><div class="danger-fill" id="dangerFill"></div></div>
+    <canvas class="main" id="cv"></canvas>
+    <div class="controls">
+      <button class="btn-move" id="btnLeft" type="button">◀ เคลื่อนซ้าย</button>
+      <button class="btn-move" id="btnRight" type="button">เคลื่อนขวา ▶</button>
+    </div>
+
+    <div class="overlay" id="startBox">
+      <div class="hero-head">
+        <span class="eyebrow">MINT SIGNATURE</span>
+        <h1>MINT CHASE RUNNER</h1>
+        <p class="subtitle">หลบสิ่งกีดขวาง เก็บเหรียญปลดล็อกแมพ และหนีผู้ไล่ตาม</p>
+      </div>
+
+      <div class="cover-media">
+        <div class="reel-badge">วิดีโอการเล่นสด</div>
+        <canvas id="reelCv"></canvas>
+        <div class="reel-theme" id="reelTheme">ป่าและต้นไม้</div>
+      </div>
+
+      <div class="hero-actions">
+        <button class="btn-start" id="btnStart" type="button">เริ่มการแข่งขัน</button>
+        <div class="sub-actions">
+          <button class="ghost-btn" id="btnOpenShop" type="button">แมพ / ร้านค้า</button>
+          <button class="ghost-btn" id="btnOpenGuide" type="button">วิธีเล่น</button>
+          <button class="ghost-btn" id="btnOpenCredits" type="button">ผู้จัดทำ</button>
+        </div>
+
+        <div class="drawer" id="drawerShop">
+          <div class="drawer-top">
+            <span>เหรียญสะสม: <b id="bankCoinTxt">0</b></span>
+            <span id="diffLabel">ระดับยาก</span>
+          </div>
+          <div class="sec-title">ตัวละครผู้เล่น</div>
+          <div class="pick-row" id="charRow">
+            <button class="chip on" data-char="monkey" type="button">ลิง</button>
+            <button class="chip" data-char="snake" type="button">งู</button>
+          </div>
+          <div class="sec-title">ภูมิประเทศ (กดเพื่อเลือกหรือซื้อ)</div>
+          <div class="map-grid" id="mapGrid">
+            <button class="map-card on" data-map="0" type="button">
+              <canvas id="prev0"></canvas>
+              <b><span>ป่าและต้นไม้</span><span id="price0">เปิดแล้ว</span></b>
+              <span>หมีนักล่า</span>
+            </button>
+            <button class="map-card" data-map="1" type="button">
+              <canvas id="prev1"></canvas>
+              <b><span>เขตลำธารและน้ำ</span><span id="price1">เปิดแล้ว</span></b>
+              <span>แมงป่องยักษ์</span>
+            </button>
+            <button class="map-card locked" data-map="2" type="button">
+              <canvas id="prev2"></canvas>
+              <b><span>ทะเลทราย</span><span id="price2">120</span></b>
+              <span>โดรนล่า</span>
+            </button>
+            <button class="map-card locked" data-map="3" type="button">
+              <canvas id="prev3"></canvas>
+              <b><span>ทะเลลึก</span><span id="price3">240</span></b>
+              <span>ฉลามล่า</span>
+            </button>
+          </div>
+          <button class="btn-reset" id="btnReset" type="button">รีเซ็ตข้อมูลเหรียญและแมพ</button>
+        </div>
+
+        <div class="drawer guide-box" id="drawerGuide">
+          <b>คู่มือวิธีเล่น</b>
+          <ul>
+            <li>กดปุ่ม ◀ เคลื่อนซ้าย / เคลื่อนขวา ▶ ค้างไว้ หรือใช้ลูกศร / A / D</li>
+            <li>เหรียญทอง: +2 เหรียญสะสมและถ่วงระยะผู้ไล่ตาม</li>
+            <li>คริสตัลฟ้า: +60 คะแนนและผลักผู้ไล่ตามให้ถอยห่าง</li>
+            <li>สิ่งกีดขวางแดง: ผู้ไล่ตามเข้าใกล้เร็วขึ้น</li>
+          </ul>
+        </div>
+
+        <div class="drawer credits-box" id="drawerCredits">
+          <b>คณะผู้จัดทำ</b><br>
+          นาย ภาสวรรธน์ บุราคร · นางสาวชญาดา ม่วงศรี · นางสาวบัญฑิตา วันโสภา
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="endBox">
+      <div class="hero-head">
+        <span class="caught-badge">คุณถูกจับ</span>
+        <h1 id="endTitle">ถูกหมีนักล่าติดตามทัน</h1>
+        <p class="subtitle" id="endDetail"></p>
+      </div>
+
+      <div class="cover-media bust">
+        <div class="reel-badge alert">CAUGHT</div>
+        <canvas id="bustCv"></canvas>
+        <div class="reel-theme" id="bustCaption">คุณถูกจับ</div>
+      </div>
+
+      <div class="hero-actions">
+        <button class="btn-start" id="btnAgain" type="button">เริ่มใหม่อีกครั้ง</button>
+        <button class="ghost-btn" id="btnMenu" type="button">กลับสู่หน้าปก</button>
+      </div>
+      <div class="credits-box" style="background:#fff;border:2px solid #0f172a;border-radius:12px;padding:10px;">
+        <b>คณะผู้จัดทำ</b><br>
+        นาย ภาสวรรธน์ บุราคร · นางสาวชญาดา ม่วงศรี · นางสาวบัญฑิตา วันโสภา
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var MAPS = [
+      { id:0, name:"ป่าและต้นไม้", chaserLabel:"หมีนักล่า", price:0, chaseRate:0.095, speedBase:305, spawnMin:0.22, side:"#166534", track:"#ecfdf5", stripe:"#10b981", edge:"#064e3b", theme:"forest" },
+      { id:1, name:"เขตลำธารและน้ำ", chaserLabel:"แมงป่องยักษ์", price:0, chaseRate:0.102, speedBase:320, spawnMin:0.21, side:"#0284c7", track:"#f0f9ff", stripe:"#0ea5e9", edge:"#082f49", theme:"water" },
+      { id:2, name:"ทะเลทรายและเนินทราย", chaserLabel:"โดรนล่า", price:120, chaseRate:0.115, speedBase:345, spawnMin:0.19, side:"#d97706", track:"#fffbeb", stripe:"#f59e0b", edge:"#451a03", theme:"sand" },
+      { id:3, name:"ทะเลลึกและร่องน้ำ", chaserLabel:"ฉลามล่า", price:240, chaseRate:0.132, speedBase:370, spawnMin:0.17, side:"#1e3a8a", track:"#e0f2fe", stripe:"#0284c7", edge:"#020617", theme:"sea" }
+    ];
+
+    var SAVE_KEY = "mint_chase_save_v8";
+    var DEFAULT_SAVE = { coins: 40, unlocked: [0, 1], best: 0 };
+    var save = { coins: 40, unlocked: [0, 1], best: 0 };
+    try { var raw = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (raw && Array.isArray(raw.unlocked)) save = raw; } catch (e) {}
+
+    var cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+    var reelCv = document.getElementById("reelCv"), rctx = reelCv.getContext("2d");
+    var bustCv = document.getElementById("bustCv"), bctx = bustCv.getContext("2d");
+    var reelTheme = document.getElementById("reelTheme"), bustCaption = document.getElementById("bustCaption");
+    var scoreTxt = document.getElementById("scoreTxt"), coinTxt = document.getElementById("coinTxt"), bankCoinTxt = document.getElementById("bankCoinTxt"), mapTxt = document.getElementById("mapTxt"), diffLabel = document.getElementById("diffLabel");
+    var dangerFill = document.getElementById("dangerFill");
+    var startBox = document.getElementById("startBox"), endBox = document.getElementById("endBox");
+    var endTitle = document.getElementById("endTitle"), endDetail = document.getElementById("endDetail");
+    var btnReset = document.getElementById("btnReset"), resetArmed = false, resetTimer = null;
+
+    var S = {
+      running:false, char:"monkey", map:0, score:0, runCoins:0,
+      px:0.5, chaserX:0.5, left:false, right:false, chaserDist:0.46,
+      objs:[], props:[], trail:[], spawn:0, propSpawn:0, speed:305, last:0, stripeOffset:0,
+      reelMap:0, reelSwitch:0
+    };
+
+    function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+
+    var actx = null;
+    function beep(freq, dur) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) actx = new AC();
+      if (actx.state === "suspended") actx.resume();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = freq; g.gain.value = 0.05;
+      o.connect(g); g.connect(actx.destination);
+      o.start(); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + dur);
+      o.stop(actx.currentTime + dur);
+    }
+
+    function syncShopUI() {
+      bankCoinTxt.textContent = save.coins;
+      coinTxt.textContent = save.coins + S.runCoins;
+      document.querySelectorAll("#mapGrid .map-card").forEach(function (card) {
+        var idx = Number(card.getAttribute("data-map")), m = MAPS[idx], isUn = save.unlocked.indexOf(idx) !== -1;
+        card.classList.toggle("on", S.map === idx);
+        card.classList.toggle("locked", !isUn);
+        var priceEl = document.getElementById("price" + idx);
+        if (priceEl) priceEl.textContent = isUn ? "เปิดแล้ว" : (m.price + " เหรียญ");
+      });
+      var curM = MAPS[S.map];
+      mapTxt.textContent = curM.name;
+      diffLabel.textContent = S.map >= 3 ? "โหดสุด" : (S.map === 2 ? "ยากมาก" : "ระดับยาก");
+    }
+
+    function toggleDrawer(id, btnId) {
+      var drawers = { drawerShop:"btnOpenShop", drawerGuide:"btnOpenGuide", drawerCredits:"btnOpenCredits" };
+      Object.keys(drawers).forEach(function (k) {
+        var d = document.getElementById(k), b = document.getElementById(drawers[k]);
+        var willOpen = (k === id && !d.classList.contains("open"));
+        d.classList.toggle("open", willOpen);
+        b.classList.toggle("on", willOpen);
+      });
+      if (id === "drawerShop") renderMapPreviews();
+    }
+
+    function drawSceneryProp(c, x, y, side, theme, scale) {
+      c.save(); c.translate(x, y); c.scale(scale, scale);
+      if (theme === "forest") {
+        c.fillStyle = "rgba(6,78,59,.35)"; c.beginPath(); c.ellipse(4, 17, 15, 6, 0, 0, Math.PI * 2); c.fill();
+        var tg = c.createLinearGradient(-5, 0, 5, 0);
+        tg.addColorStop(0, "#451a03"); tg.addColorStop(0.5, "#92400e"); tg.addColorStop(1, "#451a03");
+        c.fillStyle = tg; c.fillRect(-4.5, 4, 9, 15);
+        c.fillStyle = "#047857"; c.beginPath(); c.arc(0, 0, 15, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#10b981"; c.beginPath(); c.arc(-5, -6, 12, 0, Math.PI * 2); c.arc(6, -4, 11, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#6ee7b7"; c.beginPath(); c.arc(-6, -11, 6.5, 0, Math.PI * 2); c.fill();
+      } else if (theme === "water") {
+        c.fillStyle = "rgba(8,47,73,.28)"; c.beginPath(); c.ellipse(0, 6, 20, 7, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#38bdf8"; c.beginPath(); c.ellipse(0, 0, 18, 9, side === -1 ? -0.22 : 0.22, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = "#e0f2fe"; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 11, 0, Math.PI); c.stroke();
+      } else if (theme === "sand") {
+        c.fillStyle = "rgba(69,26,3,.28)"; c.beginPath(); c.ellipse(3, 17, 17, 5.5, 0, 0, Math.PI * 2); c.fill();
+        c.fillStyle = "#166534"; c.fillRect(-4.5, -13, 9, 29); c.fillRect(-13, -5, 9, 6.5); c.fillRect(4, -9, 9, 6.5);
+      } else {
+        c.fillStyle = "#fb7185"; c.beginPath(); c.arc(-6, 4, 8, 0, Math.PI * 2); c.arc(5, 1, 9, 0, Math.PI * 2); c.arc(0, -7, 7, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+    }
+
+    function renderMapPreviews() {
+      for (var m = 0; m < MAPS.length; m++) {
+        var pcv = document.getElementById("prev" + m); if (!pcv) continue;
+        var pctx = pcv.getContext("2d"), pw = 180, ph = 46;
+        pcv.width = pw; pcv.height = ph;
+        var map = MAPS[m], tw = 84, tx = (pw - tw) * 0.5;
+        pctx.fillStyle = map.side; pctx.fillRect(0, 0, pw, ph);
+        pctx.fillStyle = map.track; pctx.fillRect(tx, 0, tw, ph);
+        pctx.strokeStyle = map.edge; pctx.lineWidth = 2; pctx.strokeRect(tx, -1, tw, ph + 2);
+        drawSceneryProp(pctx, tx * 0.5, 22, -1, map.theme, 0.65);
+        drawSceneryProp(pctx, tx + tw + (pw - tx - tw) * 0.5, 30, 1, map.theme, 0.65);
+      }
+    }
+
+    function drawCoverReel(now, dt) {
+      S.reelSwitch += dt;
+      if (S.reelSwitch >= 3.2) { S.reelSwitch = 0; S.reelMap = (S.reelMap + 1) % MAPS.length; }
+      var rw = 440, rh = 220;
+      if (reelCv.width !== rw || reelCv.height !== rh) { reelCv.width = rw; reelCv.height = rh; }
+      var map = MAPS[S.reelMap], tw = 210, tx = (rw - tw) * 0.5;
+      reelTheme.textContent = map.name + " · " + map.chaserLabel;
+      rctx.fillStyle = map.side; rctx.fillRect(0, 0, rw, rh);
+      rctx.fillStyle = map.track; rctx.fillRect(tx, 0, tw, rh);
+      rctx.strokeStyle = map.edge; rctx.lineWidth = 4; rctx.strokeRect(tx, -2, tw, rh + 4);
+
+      var scroll = (now * 0.16) % 180;
+      drawSceneryProp(rctx, tx * 0.45, ((scroll + 20) % 240) - 20, -1, map.theme, 1.0);
+      drawSceneryProp(rctx, tx + tw + (rw - tx - tw) * 0.55, ((scroll + 110) % 240) - 20, 1, map.theme, 1.0);
+
+      var demoX = 0.5 + Math.sin(now * 0.0024) * 0.28, px = tx + demoX * tw;
+      rctx.fillStyle = "#facc15"; rctx.beginPath(); rctx.arc(tx + (0.5 - Math.sin(now * 0.0024) * 0.24) * tw, ((now * 0.19) % 240) - 10, 10, 0, Math.PI * 2); rctx.fill();
+      rctx.fillStyle = "#ef4444"; rctx.fillRect(tx + (0.5 + Math.cos(now * 0.002) * 0.25) * tw - 20, ((now * 0.22 + 95) % 240) - 10, 40, 20);
+
+      rctx.fillStyle = S.char === "snake" ? "#10b981" : "#92400e";
+      rctx.strokeStyle = "#0f172a"; rctx.lineWidth = 3;
+      rctx.beginPath(); rctx.arc(px, 78, 18, 0, Math.PI * 2); rctx.fill(); rctx.stroke();
+
+      rctx.fillStyle = S.reelMap === 3 ? "#334155" : (S.reelMap === 2 ? "#0f172a" : (S.reelMap === 1 ? "#991b1b" : "#4c1d95"));
+      rctx.beginPath(); rctx.ellipse(px, 174, 44, 24, 0, 0, Math.PI * 2); rctx.fill(); rctx.stroke();
+      rctx.fillStyle = "#fef08a"; rctx.beginPath(); rctx.arc(px - 14, 169, 5, 0, Math.PI * 2); rctx.arc(px + 14, 169, 5, 0, Math.PI * 2); rctx.fill();
+    }
+
+    function drawBustScene(now) {
+      var bw = 440, bh = 188;
+      if (bustCv.width !== bw || bustCv.height !== bh) { bustCv.width = bw; bustCv.height = bh; }
+      var map = MAPS[S.map];
+      var shakeX = Math.sin(now * 0.055) * 5, shakeY = Math.cos(now * 0.045) * 2.5;
+
+      var bgGrad = bctx.createRadialGradient(bw * 0.5, bh * 0.5, 18, bw * 0.5, bh * 0.5, 230);
+      bgGrad.addColorStop(0, "#7f1d1d"); bgGrad.addColorStop(0.6, "#1f0a14"); bgGrad.addColorStop(1, "#090612");
+      bctx.fillStyle = bgGrad; bctx.fillRect(0, 0, bw, bh);
+
+      bctx.strokeStyle = "rgba(254,240,138,.45)"; bctx.lineWidth = 3;
+      bctx.beginPath(); bctx.arc(bw * 0.5, bh * 0.52, 68 + Math.sin(now * 0.015) * 4, 0, Math.PI * 2); bctx.stroke();
+
+      bctx.save(); bctx.translate(bw * 0.5 + shakeX, bh * 0.56 + shakeY);
+      var villainColor = S.map === 3 ? "#334155" : (S.map === 2 ? "#0f172a" : (S.map === 1 ? "#991b1b" : "#4c1d95"));
+      bctx.fillStyle = villainColor; bctx.strokeStyle = "#fef08a"; bctx.lineWidth = 3.5;
+      bctx.beginPath(); bctx.ellipse(0, 6, 86, 56, 0, 0, Math.PI * 2); bctx.fill(); bctx.stroke();
+
+      bctx.fillStyle = S.char === "snake" ? "#10b981" : "#92400e";
+      bctx.strokeStyle = "#0f172a"; bctx.lineWidth = 3.5;
+      bctx.beginPath(); bctx.arc(0, -14, 28, 0, Math.PI * 2); bctx.fill(); bctx.stroke();
+
+      bctx.fillStyle = "#ffffff";
+      bctx.beginPath(); bctx.arc(-10, -19, 6.5, 0, Math.PI * 2); bctx.arc(10, -19, 6.5, 0, Math.PI * 2); bctx.fill();
+      bctx.fillStyle = "#0f172a";
+      bctx.beginPath(); bctx.arc(-10, -19, 2.6, 0, Math.PI * 2); bctx.arc(10, -19, 2.6, 0, Math.PI * 2); bctx.fill();
+      bctx.restore();
+
+      bctx.fillStyle = "#fef08a"; bctx.strokeStyle = "#0f172a"; bctx.lineWidth = 4;
+      bctx.font = "900 24px system-ui, sans-serif"; bctx.textAlign = "center";
+      bctx.strokeText("คุณถูกจับ", bw * 0.5, 36); bctx.fillText("คุณถูกจับ", bw * 0.5, 36);
+      bustCaption.textContent = map.chaserLabel + " จับ " + (S.char === "snake" ? "งู" : "ลิง") + " ได้แล้ว";
+    }
+
+    function resize() {
+      var r = cv.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var dpr = Math.min(devicePixelRatio || 1, 2);
+      cv.width = r.width * dpr; cv.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      renderMapPreviews();
+    }
+
+    function startGame() {
+      if (save.unlocked.indexOf(S.map) === -1) { beep(220, 0.16); return; }
+      var m = MAPS[S.map];
+      resize();
+      S.running = true; S.score = 0; S.runCoins = 0;
+      S.px = 0.5; S.chaserX = 0.5; S.chaserDist = 0.46;
+      S.objs = []; S.props = []; S.trail = [];
+      S.spawn = 0.25; S.propSpawn = 0.08; S.speed = m.speedBase;
+      for (var k = 0; k < 8; k++) S.props.push({ side: k % 2 === 0 ? -1 : 1, y: k * 84, scale: 0.78 + Math.random() * 0.36 });
+      S.last = performance.now();
+      syncShopUI();
+      startBox.classList.add("hidden"); endBox.classList.add("hidden");
+    }
+
+    function caught() {
+      var m = MAPS[S.map];
+      S.running = false; S.left = false; S.right = false;
+      beep(130, 0.35);
+      save.coins += S.runCoins;
+      if (S.score > save.best) save.best = S.score;
+      persist(); syncShopUI();
+      endTitle.textContent = "ถูก" + m.chaserLabel + "ติดตามทัน";
+      endDetail.textContent = "ภูมิประเทศ: " + m.name + " · คะแนน: " + S.score + " · เหรียญรอบนี้: +" + S.runCoins + " · เหรียญรวม: " + save.coins + " · สถิติ: " + save.best;
+      endBox.classList.remove("hidden");
+      drawBustScene(performance.now());
+    }
+
+    function spawnObj() {
+      var r = Math.random();
+      var kind = r < 0.38 ? "coin" : (r < 0.48 ? "boost" : "rock");
+      S.objs.push({ x: 0.15 + Math.random() * 0.70, y: -28, kind: kind });
+    }
+
+    function bindHold(id, prop) {
+      var el = document.getElementById(id);
+      var up = function (e) { if (e) e.preventDefault(); S[prop] = false; el.classList.remove("pressed"); };
+      el.addEventListener("pointerdown", function (e) {
+        e.preventDefault(); S[prop] = true; el.classList.add("pressed");
+        if (el.setPointerCapture && e.pointerId !== undefined) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
+      }, { passive: false });
+      el.addEventListener("pointerup", up, { passive: false });
+      el.addEventListener("pointercancel", up, { passive: false });
+      el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    }
+    bindHold("btnLeft", "left"); bindHold("btnRight", "right");
+
+    addEventListener("keydown", function (e) {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") S.left = true;
+      if (e.code === "ArrowRight" || e.code === "KeyD") S.right = true;
+    });
+    addEventListener("keyup", function (e) {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") S.left = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") S.right = false;
+    });
+    addEventListener("resize", resize);
+
+    document.getElementById("btnOpenShop").onclick = function () { toggleDrawer("drawerShop", "btnOpenShop"); };
+    document.getElementById("btnOpenGuide").onclick = function () { toggleDrawer("drawerGuide", "btnOpenGuide"); };
+    document.getElementById("btnOpenCredits").onclick = function () { toggleDrawer("drawerCredits", "btnOpenCredits"); };
+
+    document.querySelectorAll("#charRow .chip").forEach(function (btn) {
+      btn.onclick = function () {
+        document.querySelectorAll("#charRow .chip").forEach(function (b) { b.classList.remove("on"); });
+        btn.classList.add("on"); S.char = btn.getAttribute("data-char");
+      };
+    });
+
+    document.querySelectorAll("#mapGrid .map-card").forEach(function (btn) {
+      btn.onclick = function () {
+        var idx = Number(btn.getAttribute("data-map")), m = MAPS[idx];
+        if (save.unlocked.indexOf(idx) === -1) {
+          if (save.coins >= m.price) { save.coins -= m.price; save.unlocked.push(idx); S.map = idx; S.reelMap = idx; persist(); beep(920, 0.14); }
+          else { beep(210, 0.14); return; }
+        } else { S.map = idx; S.reelMap = idx; }
+        syncShopUI();
+      };
+    });
+
+    btnReset.onclick = function () {
+      if (!resetArmed) {
+        resetArmed = true; btnReset.textContent = "กดอีกครั้งเพื่อยืนยันรีเซ็ต"; btnReset.classList.add("armed");
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(function () { resetArmed = false; btnReset.textContent = "รีเซ็ตข้อมูลเหรียญและแมพ"; btnReset.classList.remove("armed"); }, 3000);
+        return;
+      }
+      resetArmed = false; clearTimeout(resetTimer);
+      btnReset.textContent = "รีเซ็ตข้อมูลเหรียญและแมพ"; btnReset.classList.remove("armed");
+      save = { coins: DEFAULT_SAVE.coins, unlocked: [0, 1], best: 0 };
+      S.map = 0; S.reelMap = 0; S.score = 0; S.runCoins = 0;
+      persist(); syncShopUI(); renderMapPreviews(); beep(280, 0.2);
+    };
+
+    document.getElementById("btnStart").onclick = startGame;
+    document.getElementById("btnAgain").onclick = startGame;
+    document.getElementById("btnMenu").onclick = function () {
+      endBox.classList.add("hidden"); startBox.classList.remove("hidden"); syncShopUI(); renderMapPreviews();
+    };
+
+    function drawPlayer(x, y) {
+      if (S.char === "snake") {
+        for (var t = S.trail.length - 1; t >= 0; t--) {
+          var pt = S.trail[t], rad = Math.max(8, 19 - t * 1.5);
+          ctx.fillStyle = t % 2 === 0 ? "#10b981" : "#34d399"; ctx.strokeStyle = "#064e3b"; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y + t * 9, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = "#059669"; ctx.strokeStyle = "#064e3b"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x, y, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(x - 7, y - 5, 4, 0, Math.PI * 2); ctx.arc(x + 7, y - 5, 4, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = "#78350f"; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(x, y + 16); ctx.quadraticCurveTo(x + 22, y + 28, x + 15, y + 6); ctx.stroke();
+        ctx.fillStyle = "#92400e"; ctx.strokeStyle = "#451a03"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x - 19, y - 2, 8.5, 0, Math.PI * 2); ctx.arc(x + 19, y - 2, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 21, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fde68a"; ctx.beginPath(); ctx.ellipse(x, y + 4, 12.5, 9.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a"; ctx.beginPath(); ctx.arc(x - 7, y - 3, 3, 0, Math.PI * 2); ctx.arc(x + 7, y - 3, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function drawChaser(x, y, mapIdx) {
+      var now = performance.now(), shake = Math.sin(now * 0.045) * 3.5;
+      ctx.save(); ctx.translate(x + shake, y);
+      if (mapIdx === 0) {
+        ctx.fillStyle = "#3b0764"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(-34, -14, 13, 0, Math.PI * 2); ctx.arc(34, -14, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#4c1d95"; ctx.beginPath(); ctx.ellipse(0, 18, 56, 36, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fef08a"; ctx.beginPath(); ctx.arc(-20, 10, 6.5, 0, Math.PI * 2); ctx.arc(20, 10, 6.5, 0, Math.PI * 2); ctx.fill();
+      } else if (mapIdx === 1) {
+        var swing = Math.sin(now * 0.025) * 8;
+        ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 8; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(-28, 10); ctx.quadraticCurveTo(-56, -18 + swing, -46, -36 + swing); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(28, 10); ctx.quadraticCurveTo(56, -18 - swing, 46, -36 - swing); ctx.stroke();
+        ctx.fillStyle = "#991b1b"; ctx.strokeStyle = "#450a0a"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, 20, 42, 28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#fde047"; ctx.beginPath(); ctx.arc(-14, 12, 5, 0, Math.PI * 2); ctx.arc(14, 12, 5, 0, Math.PI * 2); ctx.fill();
+      } else if (mapIdx === 2) {
+        var rotorW = 22 + Math.sin(now * 0.1) * 12;
+        ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.moveTo(-62, 10); ctx.lineTo(62, 10); ctx.stroke();
+        ctx.fillStyle = "#f472b6"; ctx.fillRect(-62 - rotorW * 0.5, 3, rotorW, 4); ctx.fillRect(62 - rotorW * 0.5, 3, rotorW, 4);
+        ctx.fillStyle = "#0f172a"; ctx.strokeStyle = "#22d3ee"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(0, 18, 42, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ef4444"; ctx.beginPath(); ctx.ellipse(0, 18, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = "#334155"; ctx.strokeStyle = "#020617"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-58, 22); ctx.lineTo(0, -34); ctx.lineTo(58, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#475569"; ctx.beginPath(); ctx.ellipse(0, 22, 52, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#f43f5e"; ctx.beginPath(); ctx.arc(-18, 18, 5.5, 0, Math.PI * 2); ctx.arc(18, 18, 5.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function loop(now) {
+      var dt = S.last ? Math.min(0.05, (now - S.last) / 1000) : 0.016;
+      S.last = now;
+      if (!startBox.classList.contains("hidden")) drawCoverReel(now, dt);
+      if (!endBox.classList.contains("hidden")) drawBustScene(now);
+
+      var w = cv.clientWidth, h = cv.clientHeight, map = MAPS[S.map];
+      if (w && h) {
+        var trackW = Math.min(w * 0.68, 300), trackX = (w - trackW) * 0.5;
+        ctx.fillStyle = map.side; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = map.track; ctx.fillRect(trackX, 0, trackW, h);
+
+        S.stripeOffset = (S.stripeOffset + (S.running ? S.speed * dt : 55 * dt)) % 48;
+        ctx.strokeStyle = map.stripe; ctx.lineWidth = 3; ctx.setLineDash([22, 26]); ctx.lineDashOffset = -S.stripeOffset;
+        for (var l = 1; l <= 2; l++) { var lx = trackX + (trackW / 3) * l; ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, h); ctx.stroke(); }
+        ctx.setLineDash([]);
+        ctx.strokeStyle = map.edge; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(trackX, 0); ctx.lineTo(trackX, h); ctx.moveTo(trackX + trackW, 0); ctx.lineTo(trackX + trackW, h); ctx.stroke();
+
+        for (var p = S.props.length - 1; p >= 0; p--) {
+          var pr = S.props[p]; if (S.running) pr.y += S.speed * dt;
+          var pxSide = pr.side === -1 ? trackX * 0.5 : trackX + trackW + (w - trackX - trackW) * 0.5;
+          drawSceneryProp(ctx, pxSide, pr.y, pr.side, map.theme, pr.scale);
+          if (pr.y > h + 50) S.props.splice(p, 1);
+        }
+        S.propSpawn -= dt;
+        if (S.running && S.propSpawn <= 0) { S.props.push({ side: Math.random() < 0.5 ? -1 : 1, y: -40, scale: 0.78 + Math.random() * 0.36 }); S.propSpawn = 0.22; }
+
+        var py = h - 190, px = trackX + S.px * trackW;
+        if (S.running) {
+          S.speed = Math.min(640, S.speed + dt * 13); S.score += Math.round(dt * 60);
+          var dir = (S.right ? 1 : 0) - (S.left ? 1 : 0);
+          S.px = Math.max(0.1, Math.min(0.9, S.px + dir * 1.26 * dt)); px = trackX + S.px * trackW;
+          S.chaserX += (S.px - S.chaserX) * Math.min(1, dt * 6.2);
+          S.trail.unshift({ x: px, y: py }); if (S.trail.length > 8) S.trail.pop();
+          S.chaserDist = Math.max(0, S.chaserDist - dt * map.chaseRate);
+          S.spawn -= dt; if (S.spawn <= 0) { spawnObj(); S.spawn = Math.max(map.spawnMin, 165 / S.speed); }
+
+          for (var i = S.objs.length - 1; i >= 0; i--) {
+            var o = S.objs[i]; o.y += S.speed * dt; var ox = trackX + o.x * trackW;
+            if (Math.abs(ox - px) < 36 && Math.abs(o.y - py) < 32) {
+              if (o.kind === "coin") { S.runCoins += 2; S.score += 35; S.chaserDist = Math.min(1, S.chaserDist + 0.04); beep(880, 0.08); }
+              else if (o.kind === "boost") { S.score += 60; S.chaserDist = Math.min(1, S.chaserDist + 0.18); beep(1120, 0.12); }
+              else { S.chaserDist = Math.max(0, S.chaserDist - 0.42); beep(210, 0.16); }
+              S.objs.splice(i, 1); continue;
+            }
+            if (o.y > h + 40) S.objs.splice(i, 1);
+          }
+          if (S.chaserDist <= 0.02) caught();
+          scoreTxt.textContent = S.score; coinTxt.textContent = save.coins + S.runCoins;
+          dangerFill.style.width = Math.round((1 - S.chaserDist) * 100) + "%";
+        }
+
+        for (var j = 0; j < S.objs.length; j++) {
+          var obj = S.objs[j], x = trackX + obj.x * trackW, y = obj.y;
+          if (obj.kind === "coin") { ctx.fillStyle = "#facc15"; ctx.strokeStyle = "#064e3b"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 13.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+          else if (obj.kind === "boost") { ctx.fillStyle = "#38bdf8"; ctx.strokeStyle = "#064e3b"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y - 15); ctx.lineTo(x + 14, y); ctx.lineTo(x, y + 15); ctx.lineTo(x - 14, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+          else { ctx.fillStyle = "#ef4444"; ctx.strokeStyle = "#064e3b"; ctx.lineWidth = 3; ctx.fillRect(x - 23, y - 14, 46, 28); ctx.strokeRect(x - 23, y - 14, 46, 28); }
+        }
+
+        drawPlayer(px, py);
+        drawChaser(trackX + S.chaserX * trackW, h - 58 - S.chaserDist * 112, S.map);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    syncShopUI();
+    resize();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
